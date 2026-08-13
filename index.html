@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LANGUAGE BATTLE</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js for WebGL effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Google Fonts for a battle-ready typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050510;
+            font-family: 'Rajdhani', sans-serif;
+            color: white;
+            user-select: none;
+        }
+        
+        h1, h2, .orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Glassmorphism panel styling */
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        /* Custom Input Styling */
+        .word-input {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+        
+        .word-input:focus {
+            outline: none;
+            border-color: #fff;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+        }
+
+        /* Glow effects for teams */
+        .glow-blue { text-shadow: 0 0 10px #0088ff, 0 0 20px #0088ff; }
+        .glow-yellow { text-shadow: 0 0 10px #ffcc00, 0 0 20px #ffcc00; }
+        
+        /* Animations */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes floatWord {
+            0% { transform: translateY(110vh) translateX(0) scale(0.5) rotate(-10deg); opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(-10vh) translateX(50px) scale(1.2) rotate(10deg); opacity: 0; }
+        }
+        .floating-word {
+            position: absolute;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            text-transform: uppercase;
+            animation: floatWord linear forwards;
+            pointer-events: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen">
+
+    <!-- WebGL Canvas Background -->
+    <canvas id="bg-canvas" class="fixed inset-0 z-0"></canvas>
+
+    <!-- Background Music -->
+    <audio id="bg-music" loop preload="auto"></audio>
+    <audio id="tick-audio" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" preload="auto"></audio>
+    
+    <button id="mute-btn" class="fixed top-6 right-6 z-50 text-white opacity-50 hover:opacity-100 transition-opacity p-3 bg-black/50 rounded-full border border-white/20 hidden text-xl shadow-[0_0_10px_rgba(255,255,255,0.2)]">
+        🔊
+    </button>
+
+    <!-- Intro Screen -->
+    <div id="intro-screen" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity duration-500">
+        <div id="floating-words" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+        
+        <h1 class="orbitron text-6xl md:text-8xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-white to-yellow-400 drop-shadow-[0_0_20px_rgba(255,255,255,0.8)] z-50 text-center animate-pop">
+            LANGUAGE<br>BATTLE
+        </h1>
+        <p class="orbitron text-xl md:text-2xl text-gray-300 mt-6 z-50 tracking-widest glow-blue">ADVANCED LEVEL</p>
+        
+        <button id="start-btn" class="mt-12 px-12 py-5 rounded-full orbitron font-black text-2xl tracking-widest transition-all duration-300 transform hover:scale-110 active:scale-95 text-black bg-white hover:bg-gray-200 shadow-[0_0_30px_rgba(255,255,255,0.8)] z-50">
+            INITIATE
+        </button>
+        <button id="help-btn" class="mt-5 px-8 py-3 rounded-full orbitron font-bold text-base tracking-widest transition-all duration-300 transform hover:scale-105 active:scale-95 text-white bg-black/50 hover:bg-white/10 border-2 border-white/40 shadow-[0_0_16px_rgba(255,255,255,0.25)] z-50">
+            HELP
+        </button>
+    </div>
+
+    <!-- HELP Modal (Intro Screen) -->
+    <div id="help-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md pointer-events-auto p-4">
+        <div class="glass-panel rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto relative border border-cyan-400/40 shadow-[0_0_30px_rgba(34,211,238,0.18)]">
+            <div class="sticky top-0 z-10 bg-[#08101f]/95 backdrop-blur-md border-b border-white/10 p-5 md:p-6">
+                <button id="close-help-btn" class="absolute top-3 right-5 text-white text-4xl leading-none hover:text-red-400 transition-colors" aria-label="Close Help">&times;</button>
+                <h2 class="orbitron text-2xl md:text-3xl font-black text-center text-cyan-300 tracking-wider">LANGUAGE BATTLE — HELP</h2>
+                <p class="text-center text-gray-400 mt-2">Teacher-led two-team vocabulary challenge</p>
+            </div>
+
+            <div class="p-5 md:p-8 space-y-6 text-gray-200">
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-3">1. What is LANGUAGE BATTLE?</h3>
+                    <p class="leading-relaxed">
+                        LANGUAGE BATTLE is a competitive classroom game for two teams. Teams take turns solving advanced English
+                        <strong>Word Formation</strong> or <strong>Preposition</strong> tasks against a countdown timer. The teacher reveals
+                        the official answer, decides whether the team's response was correct, and the app keeps the score automatically.
+                    </p>
+                </section>
+
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-3">2. Quick Start</h3>
+                    <ol class="list-decimal pl-6 space-y-2 leading-relaxed">
+                        <li>Press <strong>INITIATE</strong> to open the Battle Parameters screen.</li>
+                        <li>Choose <strong>WORD FORMATION</strong> or <strong>PREPOSITIONS</strong>.</li>
+                        <li>Enter the two team names and set the number of tasks, points per task, and seconds per turn.</li>
+                        <li>Optionally upload a compatible JSON question file and background music.</li>
+                        <li>Press <strong>START BATTLE</strong>. Team Blue begins; turns then alternate automatically.</li>
+                    </ol>
+                </section>
+
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-4">3. Task Types</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="rounded-lg border border-blue-500/40 bg-blue-500/10 p-4">
+                            <h4 class="orbitron font-bold text-blue-300 mb-2">WORD FORMATION</h4>
+                            <p class="leading-relaxed">
+                                A sentence contains a missing word and the app shows a <strong>BASE WORD</strong>. The active team must
+                                produce the correct derived form, such as a noun, adjective, adverb, verb, negative form, or another
+                                contextually correct derivative.
+                            </p>
+                        </div>
+                        <div class="rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-4">
+                            <h4 class="orbitron font-bold text-yellow-300 mb-2">PREPOSITIONS</h4>
+                            <p class="leading-relaxed">
+                                A sentence contains a missing preposition and the app shows a <strong>CLUE / HINT</strong>. The active
+                                team must supply the preposition or acceptable prepositional answer required by the phrase.
+                            </p>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-sm text-gray-400">
+                        Questions are shuffled. If the configured battle length is greater than the number of available tasks,
+                        the question pool is refilled and reshuffled, so tasks may repeat.
+                    </p>
+                </section>
+
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-4">4. Battle Parameters &amp; Settings</h3>
+                    <div class="space-y-3 leading-relaxed">
+                        <p><strong>Game Mode:</strong> switches between Word Formation and Prepositions.</p>
+                        <p><strong>Team 1 / Team 2 Name:</strong> custom names for the Blue and Yellow teams.</p>
+                        <p><strong>Total Words / Total Phrases:</strong> total number of turns/tasks in the entire battle.</p>
+                        <p><strong>Points / Word / Phrase:</strong> points awarded when a response is marked correct.</p>
+                        <p><strong>Secs / Turn:</strong> countdown time for each task. During the final five seconds the timer turns red and a warning beep is used when sound is enabled.</p>
+                        <p><strong>Custom JSON:</strong> optionally replaces the built-in task bank for the current battle.</p>
+                        <p><strong>Background Music:</strong> optionally loads an audio file from the computer and loops it during the battle.</p>
+                        <p><strong>Admin Access:</strong> protected teacher area. With the correct administrator password, <strong>VIEW AI PROMPTS</strong> becomes available. HELP does not reveal that password.</p>
+                    </div>
+                </section>
+
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-4">5. Buttons &amp; Battle Flow</h3>
+                    <div class="space-y-3 leading-relaxed">
+                        <p><strong>INITIATE:</strong> opens the setup screen.</p>
+                        <p><strong>START BATTLE:</strong> applies the selected parameters and begins the game.</p>
+                        <p><strong>Team panels:</strong> show team names and scores; the active team is highlighted.</p>
+                        <p><strong>TURN indicator:</strong> shows which team must answer.</p>
+                        <p><strong>Used / Max:</strong> shows completed tasks and the configured battle length.</p>
+                        <p><strong>Timer:</strong> starts for each new task. Reaching 0 stops the countdown but does not automatically judge or score the answer.</p>
+                        <p><strong>REVEAL ANSWER:</strong> stops the timer, shows the official answer, and displays the scoring buttons.</p>
+                        <p><strong>CORRECT:</strong> awards the configured points to the active team.</p>
+                        <p><strong>INCORRECT:</strong> awards no points.</p>
+                        <p><strong>CONTINUE BATTLE:</strong> closes feedback, switches teams, and loads the next task.</p>
+                        <p><strong>RETURN TO START:</strong> reloads the app and resets the current battle.</p>
+                    </div>
+                </section>
+
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-4">6. Sound &amp; Visual Feedback</h3>
+                    <div class="space-y-3 leading-relaxed">
+                        <p><strong>🔊 / 🔇:</strong> appears when background music is active and toggles mute on or off.</p>
+                        <p><strong>Warning sound:</strong> a short beep accompanies the final five seconds when audio is not muted.</p>
+                        <p><strong>Correct response:</strong> triggers a faster particle animation.</p>
+                        <p><strong>Incorrect response:</strong> triggers a brief scene-shake effect.</p>
+                    </div>
+                </section>
+
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-4">7. Custom JSON Files</h3>
+                    <p class="leading-relaxed mb-3">
+                        The app expects a JSON array. Each task object uses <strong>text</strong>, <strong>word</strong>, and
+                        <strong>answer</strong>. The sentence gap should use eight underscores: <strong>________</strong>.
+                    </p>
+                    <div class="bg-black/60 rounded-lg border border-white/10 p-4 font-mono text-sm whitespace-pre-wrap select-text">[
+  {
+    "text": "Many people make a ________ between the two cities.",
+    "word": "COMPARE",
+    "answer": "COMPARISON"
+  }
+]</div>
+                    <p class="mt-3 text-sm text-gray-400">
+                        In Word Formation mode, <strong>word</strong> is the base word. In Prepositions mode, that same field is displayed as the clue/hint.
+                        If the selected JSON cannot be parsed, the app falls back to its built-in advanced Word Formation data.
+                    </p>
+                </section>
+
+                <section class="bg-black/35 rounded-xl border border-white/10 p-5">
+                    <h3 class="orbitron text-xl font-bold text-white mb-4">8. End of Battle</h3>
+                    <p class="leading-relaxed">
+                        After the configured number of tasks, the app displays both final scores and announces the winner or a tie.
+                        <strong>PLAY AGAIN</strong> reloads the app for a fresh battle.
+                    </p>
+                </section>
+
+                <div class="text-center pt-2">
+                    <button id="close-help-bottom-btn" class="px-8 py-3 rounded-full orbitron font-bold tracking-widest text-black bg-white hover:bg-gray-200 transition-colors">
+                        CLOSE HELP
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Setup Screen -->
+    <div id="setup-screen" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity duration-500 hidden pointer-events-none p-4">
+        <div class="glass-panel p-6 md:p-8 rounded-2xl w-full max-w-3xl pointer-events-auto animate-pop border-t-4 border-white/50 max-h-full overflow-y-auto">
+            <h2 class="orbitron text-3xl font-bold text-center mb-6 text-white drop-shadow-md">BATTLE PARAMETERS</h2>
+            
+            <div class="space-y-4 md:space-y-6">
+                <!-- Game Mode remains full width at top -->
+                <div>
+                    <label class="block text-gray-400 text-sm mb-2 uppercase tracking-wider">Game Mode</label>
+                    <div class="flex gap-4">
+                        <button type="button" id="mode-formation" class="flex-1 py-3 px-4 rounded border-2 border-blue-500 bg-blue-500/20 text-white font-bold tracking-wider transition-colors">
+                            WORD FORMATION
+                        </button>
+                        <button type="button" id="mode-preposition" class="flex-1 py-3 px-4 rounded border-2 border-white/20 bg-black/50 text-gray-400 font-bold tracking-wider transition-colors hover:border-white/40">
+                            PREPOSITIONS
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2-Column Grid to save vertical space -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                    <div>
+                        <label class="block text-gray-400 text-sm mb-1 uppercase tracking-wider">Team 1 Name (Blue)</label>
+                        <input type="text" id="setup-team1" value="TEAM BLUE" class="w-full bg-black/50 border border-blue-500/50 rounded p-3 text-white focus:outline-none focus:border-blue-400 font-bold tracking-wider">
+                    </div>
+                    <div>
+                        <label class="block text-gray-400 text-sm mb-1 uppercase tracking-wider">Team 2 Name (Yellow)</label>
+                        <input type="text" id="setup-team2" value="TEAM YELLOW" class="w-full bg-black/50 border border-yellow-500/50 rounded p-3 text-white focus:outline-none focus:border-yellow-400 font-bold tracking-wider">
+                    </div>
+                    
+                    <div class="flex gap-4 md:col-span-2">
+                        <div class="flex-1">
+                            <label id="setup-words-label" class="block text-gray-400 text-sm mb-1 uppercase tracking-wider">Total Words</label>
+                            <input type="number" id="setup-words" value="10" min="1" class="w-full bg-black/50 border border-white/20 rounded p-3 text-white focus:outline-none focus:border-white font-bold">
+                        </div>
+                        <div class="flex-1">
+                            <label id="setup-points-label" class="block text-gray-400 text-sm mb-1 uppercase tracking-wider">Points / Word</label>
+                            <input type="number" id="setup-points" value="10" min="1" class="w-full bg-black/50 border border-white/20 rounded p-3 text-white focus:outline-none focus:border-white font-bold">
+                        </div>
+                        <div class="flex-1">
+                            <label class="block text-gray-400 text-sm mb-1 uppercase tracking-wider">Secs / Turn</label>
+                            <input type="number" id="setup-time" value="30" min="5" class="w-full bg-black/50 border border-white/20 rounded p-3 text-white focus:outline-none focus:border-white font-bold">
+                        </div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-gray-400 text-sm mb-1 uppercase tracking-wider">Custom JSON (Optional)</label>
+                        <input type="file" id="setup-json" accept=".json" class="w-full bg-black/50 border border-white/20 rounded p-2 text-white focus:outline-none focus:border-white text-sm file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-bold file:bg-gray-700 file:text-white hover:file:bg-gray-600 file:cursor-pointer cursor-pointer">
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-gray-400 text-sm mb-1 uppercase tracking-wider">Background Music (Optional)</label>
+                        <input type="file" id="setup-music" accept="audio/*" class="w-full bg-black/50 border border-white/20 rounded p-2 text-white focus:outline-none focus:border-white text-sm file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-bold file:bg-gray-700 file:text-white hover:file:bg-gray-600 file:cursor-pointer cursor-pointer">
+                        <p class="text-xs text-gray-500 mt-2">Upload an .mp3 file from your computer to loop during the battle.</p>
+                    </div>
+                </div>
+
+                <!-- Hidden Admin Section -->
+                <div class="mt-4 border-t border-white/10 pt-4 flex flex-col items-center">
+                    <input type="password" id="admin-pass" placeholder="Admin Access..." class="w-full max-w-xs bg-black/50 border border-white/20 rounded p-2 text-white focus:outline-none focus:border-white text-sm text-center tracking-widest">
+                    <button id="show-prompts-btn" class="hidden mt-4 w-full max-w-xs py-3 rounded border-2 border-purple-500 bg-purple-500/20 text-white font-bold tracking-wider transition-colors hover:bg-purple-500/40 shadow-[0_0_10px_rgba(168,85,247,0.4)]">
+                        VIEW AI PROMPTS
+                    </button>
+                </div>
+            </div>
+
+            <button id="start-battle-btn" class="mt-8 w-full py-4 rounded-lg orbitron font-bold text-xl tracking-wider transition-all duration-200 transform hover:scale-105 active:scale-95 text-black bg-white hover:bg-gray-200 shadow-[0_0_20px_rgba(255,255,255,0.4)]">
+                START BATTLE
+            </button>
+        </div>
+    </div>
+
+    <!-- AI Prompts Modal (Hidden) -->
+    <div id="prompts-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md transition-opacity duration-300 pointer-events-auto p-4">
+        <div class="glass-panel p-8 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto relative border border-purple-500/50">
+            <button id="close-prompts-btn" class="absolute top-4 right-6 text-white text-4xl hover:text-red-500 transition-colors">&times;</button>
+            <h2 class="orbitron text-3xl font-bold text-center mb-6 text-purple-400 drop-shadow-[0_0_10px_rgba(168,85,247,0.5)]">AI GENERATION PROMPTS</h2>
+            
+            <div class="space-y-6">
+                <!-- Word Formation Prompt -->
+                <div>
+                    <h3 class="orbitron text-xl text-blue-400 mb-2 font-bold">1. Word Formation Prompt</h3>
+                    <div class="bg-black/60 p-4 rounded border border-white/20 text-sm text-gray-300 whitespace-pre-wrap font-mono select-all">Please analyze the attached PDF document titled "500 Word Formation Exercises for Advanced".
+
+Your task is to randomly select exactly 50 word formation exercises from the main body of the text and match them with their correct answers from the answer key section at the end of the document.
+
+You must output the result strictly as a JSON array of objects, preparing the material for a game app. Do not include any conversational text, explanations, or markdown code blocks in your final output—only the raw JSON data.
+
+Data formatting rules for each extracted exercise:
+1. "text": The sentence from the exercise. You must replace the blank space where the word should go with exactly eight underscores: ________.
+2. "word": The base word provided for the exercise (usually found at the end of the sentence or in a separate column), formatted in ALL CAPS.
+3. "answer": The correct derived word that fits into the sentence, extracted from the answer key section, formatted in ALL CAPS.
+
+Example of the required JSON structure:
+[
+  {
+    "text": "Many people often make a ________ between London and New York.",
+    "word": "COMPARE",
+    "answer": "COMPARISON"
+  }
+]</div>
+                </div>
+                
+                <!-- Prepositions Prompt -->
+                <div>
+                    <h3 class="orbitron text-xl text-yellow-400 mb-2 font-bold">2. Prepositions Prompt</h3>
+                    <div class="bg-black/60 p-4 rounded border border-white/20 text-sm text-gray-300 whitespace-pre-wrap font-mono select-all">Please analyze the attached document containing prepositional phrases and exercises.
+
+I am building a JSON data file for an educational game where students must guess the missing preposition orally. Before generating the file, please follow this exact process:
+
+STEP 1: Stop and ask me: "How many preposition tasks would you like me to generate?"
+STEP 2: Wait for my reply.
+STEP 3: Once I give you a number, randomly select exactly that many preposition tasks from the uploaded source document.
+STEP 4: Extract the sentence, the part of speech connected to the preposition, and all possible correct answers.
+STEP 5: Double-check your extracted data to ensure no mistakes were made, that the word classes are accurate, and that all alternative solutions provided by the source are included.
+STEP 6: Output the result strictly as a JSON array of objects. Do not include any conversational text after the JSON block.
+
+Data formatting rules for each extracted object:
+1. "text": The sentence from the exercise. You must replace the missing preposition with exactly eight underscores: ________.
+2. "word": The word class / part of speech connected to the preposition, along with the main connecting word, formatted in ALL CAPS. (e.g., "VERB: DEPEND").
+3. "answer": All acceptable correct prepositions extracted from the key, formatted in ALL CAPS. If there are multiple correct solutions, separate them with a slash (e.g., "ON", "IN / AT").
+
+Example of the required JSON structure:
+[
+  {
+    "text": "The success of the project will largely depend ________ the new manager.",
+    "word": "VERB: DEPEND",
+    "answer": "ON / UPON"
+  }
+]</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="relative z-10 w-full h-full flex flex-col pointer-events-none hidden">
+        
+        <!-- Header: Scores -->
+        <header class="flex justify-between items-center p-6 w-full max-w-6xl mx-auto pointer-events-auto">
+            <div id="team1-panel" class="glass-panel rounded-xl p-4 w-48 text-center transition-all duration-300 transform scale-100 border-b-4 border-blue-500">
+                <h2 id="team1-name" class="orbitron text-blue-400 font-bold text-xl tracking-wider">TEAM BLUE</h2>
+                <div id="score1" class="text-4xl font-bold mt-2 glow-blue">0</div>
+            </div>
+            
+            <div class="text-center">
+                <h1 class="orbitron text-3xl md:text-5xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-white to-yellow-400 drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
+                    LANGUAGE BATTLE
+                </h1>
+                <p id="game-subtitle" class="text-gray-400 tracking-widest mt-1">ADVANCED FORMATION</p>
+            </div>
+
+            <div id="team2-panel" class="glass-panel rounded-xl p-4 w-48 text-center transition-all duration-300 transform scale-100 border-b-4 border-yellow-500 opacity-70">
+                <h2 id="team2-name" class="orbitron text-yellow-400 font-bold text-xl tracking-wider">TEAM YELLOW</h2>
+                <div id="score2" class="text-4xl font-bold mt-2 glow-yellow">0</div>
+            </div>
+        </header>
+
+        <!-- Main Game Area -->
+        <main class="flex-grow flex items-center justify-center p-4 pointer-events-auto">
+            
+            <!-- Question Card -->
+            <div id="question-card" class="glass-panel rounded-2xl p-8 max-w-3xl w-full text-center flex flex-col items-center gap-6 shadow-2xl animate-pop">
+                
+                <div id="turn-indicator" class="orbitron text-xl font-bold tracking-widest text-blue-400 mb-2 glow-blue">
+                    TEAM BLUE'S TURN
+                </div>
+
+                <div class="flex items-center justify-center gap-8 mb-2 w-full max-w-sm">
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] text-gray-500 uppercase tracking-widest">Used</span>
+                        <span id="current-question-display" class="orbitron text-2xl font-bold text-gray-300">0</span>
+                    </div>
+                    
+                    <div id="timer-display" class="orbitron text-4xl font-black tracking-widest text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.8)] transition-colors duration-300 w-20 text-center">
+                        30
+                    </div>
+
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] text-gray-500 uppercase tracking-widest">Max</span>
+                        <span id="total-question-display" class="orbitron text-2xl font-bold text-gray-300">10</span>
+                    </div>
+                </div>
+
+                <div class="w-full bg-white/5 rounded-lg p-6 border border-white/10">
+                    <p id="sentence-display" class="text-2xl md:text-3xl leading-relaxed font-medium">
+                        Loading transmission...
+                    </p>
+                </div>
+
+                <div class="flex flex-col md:flex-row items-center gap-4 w-full justify-center mt-4">
+                    <div class="bg-gray-800/80 rounded-lg px-6 py-3 border border-gray-600">
+                        <span id="base-word-label" class="text-sm text-gray-400 block uppercase tracking-wider mb-1">Base Word</span>
+                        <span id="base-word" class="orbitron text-2xl font-bold text-white tracking-widest">WORD</span>
+                    </div>
+                    
+                    <span class="text-3xl text-gray-500 hidden md:block">➔</span>
+                    
+                    <div id="revealed-answer-box" class="hidden bg-gray-900/80 border-2 border-white/40 rounded-lg px-6 py-4 text-2xl font-bold text-center w-full md:w-auto flex-grow max-w-sm text-white tracking-widest">
+                        ANSWER
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-4 w-full justify-center mt-4">
+                    <button id="reveal-btn" class="px-10 py-4 rounded-full orbitron font-bold text-xl tracking-wider transition-all duration-200 transform hover:scale-105 active:scale-95 text-white bg-blue-600 hover:bg-blue-500 shadow-[0_0_15px_rgba(0,136,255,0.5)]">
+                        REVEAL ANSWER
+                    </button>
+                    <button id="restart-btn" class="px-6 py-4 rounded-full border-2 border-white/30 text-white font-bold orbitron tracking-wider text-sm hover:bg-white hover:text-black transition-all duration-200">
+                        &#8592; RETURN TO START
+                    </button>
+                    <button id="correct-btn" class="hidden px-8 py-4 rounded-full orbitron font-bold text-xl tracking-wider transition-all duration-200 transform hover:scale-105 active:scale-95 text-white bg-green-600 hover:bg-green-500 shadow-[0_0_15px_rgba(0,255,0,0.5)]">
+                        CORRECT
+                    </button>
+                    <button id="incorrect-btn" class="hidden px-8 py-4 rounded-full orbitron font-bold text-xl tracking-wider transition-all duration-200 transform hover:scale-105 active:scale-95 text-white bg-red-600 hover:bg-red-500 shadow-[0_0_15px_rgba(255,0,0,0.5)]">
+                        INCORRECT
+                    </button>
+                </div>
+            </div>
+
+            <!-- Feedback Overlay (Hidden by default) -->
+            <div id="feedback-overlay" class="hidden absolute inset-0 flex items-center justify-center bg-black/80 z-50 backdrop-blur-sm">
+                <div id="feedback-content" class="text-center animate-pop glass-panel p-12 rounded-3xl border-2">
+                    <h2 id="feedback-title" class="orbitron text-5xl font-black mb-4">CORRECT!</h2>
+                    <p id="feedback-message" class="text-2xl text-gray-300 mb-8 whitespace-pre-line">You earned 10 points.</p>
+                    <button id="next-btn" class="px-8 py-3 rounded-full orbitron font-bold text-lg bg-white text-black hover:bg-gray-200 transition-colors">
+                        CONTINUE BATTLE
+                    </button>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // --- DATA: Word Formation Tasks Extracted from PDF source ---
+        // Simulating the JSON generated by AI from the document
+        const questionsData = [
+            { text: "Many people often make a ________ between London and New York.", word: "COMPARE", answer: "COMPARISON" },
+            { text: "This book ________ as a series of lectures about shipwrecks, which were given two decades ago.", word: "ORIGIN", answer: "ORIGINATED" },
+            { text: "There are power stations across Europe that use the ________ rise and fall of the ocean tides.", word: "DAY", answer: "DAILY" },
+            { text: "If you weren't so ________ of Ben, he'd be happier to spend time with you.", word: "CRITIC", answer: "CRITICAL" },
+            { text: "Don't you find it ________ how Jeremy always comes to work looking so untidy?", word: "INTRIGUE", answer: "INTRIGUING" },
+            { text: "Doctors say a glass of warm milk before bedtime can result in a more ________ night's sleep.", word: "REST", answer: "RESTFUL" },
+            { text: "Tim-Berners Lee has received many awards as the ________ of the world wide web.", word: "INVENT", answer: "INVENTOR" },
+            { text: "On the final day, we visited the ________ Victoria Falls and then flew home.", word: "MAJESTY", answer: "MAJESTIC" },
+            { text: "The earthquake caused widespread ________ across the coastal region.", word: "DESTROY", answer: "DESTRUCTION" },
+            { text: "The sudden rise in ________ has forced the government to act quickly.", word: "EMPLOY", answer: "UNEMPLOYMENT" },
+            { text: "It was an incredibly ________ situation when I forgot the host's name.", word: "EMBARRASS", answer: "EMBARRASSING" },
+            { text: "It is considered highly ________ to speak with your mouth full.", word: "POLITE", answer: "IMPOLITE" },
+            { text: "We try to use 100% ________ ingredients in all our skincare products.", word: "NATURE", answer: "NATURAL" },
+            { text: "They appreciated her ________ when she admitted to making the mistake.", word: "HONEST", answer: "HONESTY" },
+            { text: "He sent a bunch of flowers as a sincere ________ for his late arrival.", word: "APOLOGISE", answer: "APOLOGY" },
+            { text: "The manager is responsible for the systematic ________ of the entire department.", word: "REORGANISE", answer: "REORGANISATION" },
+            { text: "His brave actions during the rescue were an act of true ________.", word: "HERO", answer: "HEROISM" },
+            { text: "The sudden ________ of the network caused major disruptions.", word: "CONNECT", answer: "DISCONNECTION" }
+        ];
+
+        // --- GAME LOGIC ---
+        let currentTeam = 0; // 0 = Intro, 1 = Blue, 2 = Yellow
+        let scores = { 1: 0, 2: 0 };
+        let currentQuestion = null;
+        let remainingQuestions = [...questionsData];
+
+        // Setup Variables
+        let pointsPerWord = 10;
+        let maxWords = 10;
+        let team1Name = "TEAM BLUE";
+        let team2Name = "TEAM YELLOW";
+        let wordsPlayed = 0;
+        let gameMode = 'formation';
+        
+        let timePerTurn = 30;
+        let currentTimer = 30;
+        let timerInterval = null;
+
+        // DOM Elements
+        const uiLayer = document.getElementById('ui-layer');
+        const introScreen = document.getElementById('intro-screen');
+        const setupScreen = document.getElementById('setup-screen');
+        const floatingWordsContainer = document.getElementById('floating-words');
+        const startBtn = document.getElementById('start-btn');
+        const helpBtn = document.getElementById('help-btn');
+        const helpModal = document.getElementById('help-modal');
+        const closeHelpBtn = document.getElementById('close-help-btn');
+        const closeHelpBottomBtn = document.getElementById('close-help-bottom-btn');
+        
+        // Setup DOM Elements
+        const setupTeam1 = document.getElementById('setup-team1');
+        const setupTeam2 = document.getElementById('setup-team2');
+        const setupWords = document.getElementById('setup-words');
+        const setupPoints = document.getElementById('setup-points');
+        const setupTime = document.getElementById('setup-time');
+        const setupJson = document.getElementById('setup-json');
+        const setupMusic = document.getElementById('setup-music');
+        const startBattleBtn = document.getElementById('start-battle-btn');
+        
+        const adminPass = document.getElementById('admin-pass');
+        const showPromptsBtn = document.getElementById('show-prompts-btn');
+        const promptsModal = document.getElementById('prompts-modal');
+        const closePromptsBtn = document.getElementById('close-prompts-btn');
+        
+        const team1NameDisplay = document.getElementById('team1-name');
+        const team2NameDisplay = document.getElementById('team2-name');
+        
+        const modeFormationBtn = document.getElementById('mode-formation');
+        const modePrepositionBtn = document.getElementById('mode-preposition');
+        const gameSubtitle = document.getElementById('game-subtitle');
+        const baseWordLabel = document.getElementById('base-word-label');
+        
+        const setupWordsLabel = document.getElementById('setup-words-label');
+        const setupPointsLabel = document.getElementById('setup-points-label');
+        
+        const sentenceDisplay = document.getElementById('sentence-display');
+        const baseWordDisplay = document.getElementById('base-word');
+        const revealedAnswerBox = document.getElementById('revealed-answer-box');
+        const revealBtn = document.getElementById('reveal-btn');
+        const correctBtn = document.getElementById('correct-btn');
+        const incorrectBtn = document.getElementById('incorrect-btn');
+        const turnIndicator = document.getElementById('turn-indicator');
+        const score1Display = document.getElementById('score1');
+        const score2Display = document.getElementById('score2');
+        const team1Panel = document.getElementById('team1-panel');
+        const team2Panel = document.getElementById('team2-panel');
+        const restartBtn = document.getElementById('restart-btn');
+        const timerDisplay = document.getElementById('timer-display');
+        const currentQuestionDisplay = document.getElementById('current-question-display');
+        const totalQuestionDisplay = document.getElementById('total-question-display');
+        
+        // Feedback Elements
+        const feedbackOverlay = document.getElementById('feedback-overlay');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const feedbackContent = document.getElementById('feedback-content');
+        const nextBtn = document.getElementById('next-btn');
+
+        // Audio Elements
+        const bgMusic = document.getElementById('bg-music');
+        const tickAudio = document.getElementById('tick-audio');
+        const muteBtn = document.getElementById('mute-btn');
+        let isMuted = false;
+        bgMusic.volume = 0.4; // Increased volume for better audibility
+        tickAudio.volume = 0.6; // Warning tick volume
+
+        let floatingWordInterval;
+
+        function startIntro() {
+            // Spawn random words drifting up
+            floatingWordInterval = setInterval(() => {
+                const wordEl = document.createElement('div');
+                wordEl.className = 'floating-word';
+                
+                // Pick random answer from data
+                const randomQ = questionsData[Math.floor(Math.random() * questionsData.length)];
+                wordEl.innerText = randomQ.answer;
+                
+                // Random styles
+                const isBlue = Math.random() > 0.5;
+                wordEl.classList.add(isBlue ? 'text-blue-500' : 'text-yellow-500');
+                wordEl.style.left = `${Math.random() * 90}%`;
+                wordEl.style.fontSize = `${Math.random() * 2 + 1}rem`;
+                
+                const duration = Math.random() * 5 + 6; // 6 to 11 seconds
+                wordEl.style.animationDuration = `${duration}s`;
+                
+                floatingWordsContainer.appendChild(wordEl);
+                
+                // Cleanup
+                setTimeout(() => {
+                    if (wordEl.parentNode) wordEl.parentNode.removeChild(wordEl);
+                }, duration * 1000);
+
+            }, 800);
+        }
+
+        function showSetup() {
+            clearInterval(floatingWordInterval);
+            introScreen.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                introScreen.classList.add('hidden');
+                setupScreen.classList.remove('hidden', 'pointer-events-none');
+                setupScreen.classList.add('pointer-events-auto');
+            }, 500);
+            
+            // Note: Audio will trigger after you upload a file and click Start Battle.
+        }
+
+        async function initGame() {
+            // Apply Setup Parameters
+            team1Name = setupTeam1.value.trim().toUpperCase() || "TEAM BLUE";
+            team2Name = setupTeam2.value.trim().toUpperCase() || "TEAM YELLOW";
+            maxWords = parseInt(setupWords.value) || 10;
+            pointsPerWord = parseInt(setupPoints.value) || 10;
+            timePerTurn = parseInt(setupTime.value) || 30;
+
+            // Update UI based on Game Mode selection
+            if (gameMode === 'preposition') {
+                gameSubtitle.innerText = "ADVANCED PREPOSITIONS";
+                baseWordLabel.innerText = "CLUE / HINT";
+            } else {
+                gameSubtitle.innerText = "ADVANCED FORMATION";
+                baseWordLabel.innerText = "BASE WORD";
+            }
+
+            // Handle Custom Music Upload
+            if (setupMusic.files.length > 0) {
+                const musicFile = setupMusic.files[0];
+                const musicUrl = URL.createObjectURL(musicFile);
+                bgMusic.src = musicUrl;
+                
+                try {
+                    bgMusic.volume = 0.4;
+                    await bgMusic.play();
+                    muteBtn.classList.remove('hidden');
+                    muteBtn.innerText = '🔊';
+                    isMuted = false;
+                } catch (e) {
+                    console.warn("Could not play custom audio:", e);
+                }
+            }
+
+            // Handle Custom JSON Upload
+            if (setupJson.files.length > 0) {
+                try {
+                    const file = setupJson.files[0];
+                    const text = await file.text();
+                    const customData = JSON.parse(text);
+                    if (Array.isArray(customData) && customData.length > 0) {
+                        questionsData.length = 0; // Clear original array
+                        questionsData.push(...customData);
+                    }
+                } catch (e) {
+                    alert("Error parsing JSON file. Falling back to default advanced words.");
+                }
+            }
+
+            team1NameDisplay.innerText = team1Name;
+            team2NameDisplay.innerText = team2Name;
+
+            // Transition from Setup to Game
+            setupScreen.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => setupScreen.classList.add('hidden'), 500);
+            
+            uiLayer.classList.remove('hidden');
+            currentTeam = 1;
+            wordsPlayed = 0;
+            remainingQuestions = [...questionsData];
+            
+            totalQuestionDisplay.innerText = maxWords;
+            currentQuestionDisplay.innerText = wordsPlayed;
+            
+            shuffleArray(remainingQuestions);
+            loadNextQuestion();
+            updateUI();
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function updateTimerUI() {
+            timerDisplay.innerText = currentTimer;
+            if (currentTimer <= 5 && currentTimer > 0) {
+                timerDisplay.className = "orbitron text-5xl font-black tracking-widest text-red-500 animate-pulse drop-shadow-[0_0_15px_rgba(255,0,0,0.8)] w-20 text-center";
+            } else if (currentTimer === 0) {
+                timerDisplay.className = "orbitron text-5xl font-black tracking-widest text-red-600 drop-shadow-[0_0_15px_rgba(255,0,0,0.8)] w-20 text-center";
+            } else {
+                timerDisplay.className = "orbitron text-4xl font-black tracking-widest text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.8)] transition-colors duration-300 w-20 text-center";
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            currentTimer = timePerTurn;
+            updateTimerUI();
+            timerInterval = setInterval(() => {
+                currentTimer--;
+                
+                if (currentTimer <= 5 && currentTimer > 0) {
+                    if (!isMuted) {
+                        tickAudio.currentTime = 0;
+                        tickAudio.play().catch(e => console.warn("Tick audio blocked:", e));
+                    }
+                }
+
+                if (currentTimer <= 0) {
+                    currentTimer = 0;
+                    clearInterval(timerInterval);
+                }
+                updateTimerUI();
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        function loadNextQuestion() {
+            if (remainingQuestions.length === 0) {
+                // Refill if empty
+                remainingQuestions = [...questionsData];
+                shuffleArray(remainingQuestions);
+            }
+            
+            currentQuestion = remainingQuestions.pop();
+            
+            // Format sentence: replace blank with highlighted span
+            const formattedSentence = currentQuestion.text.replace(
+                /________/g, 
+                `<span class="text-${currentTeam === 1 ? 'blue' : 'yellow'}-400 font-bold tracking-widest border-b-2 border-current px-2">_ _ _ _</span>`
+            );
+            
+            sentenceDisplay.innerHTML = formattedSentence;
+            baseWordDisplay.innerText = currentQuestion.word;
+            
+            // Reset UI for new question
+            revealedAnswerBox.classList.add('hidden');
+            revealBtn.classList.remove('hidden');
+            correctBtn.classList.add('hidden');
+            incorrectBtn.classList.add('hidden');
+            
+            startTimer();
+        }
+
+        function revealAnswer() {
+            stopTimer();
+            revealedAnswerBox.innerText = currentQuestion.answer;
+            revealedAnswerBox.classList.remove('hidden');
+            revealBtn.classList.add('hidden');
+            correctBtn.classList.remove('hidden');
+            incorrectBtn.classList.remove('hidden');
+        }
+
+        function markCorrect() {
+            scores[currentTeam] += pointsPerWord;
+            showFeedback(true, `Perfect! The word was ${currentQuestion.answer}.`);
+            triggerSuccessEffect();
+            
+            // Update score displays
+            score1Display.innerText = scores[1];
+            score2Display.innerText = scores[2];
+        }
+
+        function markIncorrect() {
+            showFeedback(false, `The correct word formation was ${currentQuestion.answer}.`);
+            triggerErrorEffect();
+        }
+
+        function showFeedback(isCorrect, message) {
+            feedbackOverlay.classList.remove('hidden');
+            feedbackMessage.innerText = message;
+            
+            feedbackContent.classList.remove('border-blue-500', 'border-yellow-500', 'border-red-500', 'border-green-500', 'border-white');
+            feedbackTitle.classList.remove('text-green-400', 'text-red-400', 'glow-blue', 'glow-yellow', 'text-white');
+
+            if (isCorrect) {
+                feedbackTitle.innerText = `+${pointsPerWord} POINTS!`;
+                feedbackTitle.classList.add(currentTeam === 1 ? 'glow-blue' : 'glow-yellow', currentTeam === 1 ? 'text-blue-400' : 'text-yellow-400');
+                feedbackContent.classList.add(currentTeam === 1 ? 'border-blue-500' : 'border-yellow-500');
+            } else {
+                feedbackTitle.innerText = "MISSION FAILED";
+                feedbackTitle.classList.add('text-red-500');
+                feedbackContent.classList.add('border-red-500');
+            }
+        }
+
+        function showGameOver() {
+            stopTimer();
+            feedbackOverlay.classList.remove('hidden');
+            feedbackContent.classList.remove('border-blue-500', 'border-yellow-500', 'border-red-500');
+            feedbackContent.classList.add('border-white');
+            
+            let winnerText = "IT'S A TIE!";
+            if (scores[1] > scores[2]) winnerText = `${team1Name} WINS!`;
+            if (scores[2] > scores[1]) winnerText = `${team2Name} WINS!`;
+
+            feedbackTitle.innerText = "BATTLE COMPLETE";
+            feedbackTitle.className = "orbitron text-5xl font-black mb-4 text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.8)]";
+            feedbackMessage.innerText = `Final Score\n${team1Name}: ${scores[1]}\n${team2Name}: ${scores[2]}\n\n${winnerText}`;
+            
+            nextBtn.innerText = "PLAY AGAIN";
+            nextBtn.onclick = () => location.reload();
+        }
+
+        function nextTurn() {
+            feedbackOverlay.classList.add('hidden');
+            wordsPlayed++;
+            
+            currentQuestionDisplay.innerText = wordsPlayed;
+            
+            if (wordsPlayed >= maxWords) {
+                showGameOver();
+                return;
+            }
+
+            currentTeam = currentTeam === 1 ? 2 : 1;
+            updateUI();
+            loadNextQuestion();
+        }
+
+        function updateUI() {
+            if (currentTeam === 1) {
+                // Blue Team Active
+                turnIndicator.innerText = `${team1Name}'S TURN`;
+                turnIndicator.className = "orbitron text-xl font-bold tracking-widest mb-2 text-blue-400 glow-blue";
+                
+                team1Panel.classList.replace('opacity-70', 'opacity-100');
+                team1Panel.classList.add('scale-110');
+                team2Panel.classList.replace('opacity-100', 'opacity-70');
+                team2Panel.classList.remove('scale-110');
+                
+                revealBtn.className = "px-10 py-4 rounded-full orbitron font-bold text-xl tracking-wider transition-all duration-200 transform hover:scale-105 active:scale-95 text-white bg-blue-600 hover:bg-blue-500 shadow-[0_0_15px_rgba(0,136,255,0.5)]";
+            } else {
+                // Yellow Team Active
+                turnIndicator.innerText = `${team2Name}'S TURN`;
+                turnIndicator.className = "orbitron text-xl font-bold tracking-widest mb-2 text-yellow-400 glow-yellow";
+                
+                team2Panel.classList.replace('opacity-70', 'opacity-100');
+                team2Panel.classList.add('scale-110');
+                team1Panel.classList.replace('opacity-100', 'opacity-70');
+                team1Panel.classList.remove('scale-110');
+                
+                revealBtn.className = "px-10 py-4 rounded-full orbitron font-bold text-xl tracking-wider transition-all duration-200 transform hover:scale-105 active:scale-95 text-black bg-yellow-500 hover:bg-yellow-400 shadow-[0_0_15px_rgba(255,204,0,0.5)]";
+            }
+        }
+
+        // Event Listeners
+        startBtn.onclick = showSetup;
+
+        // Intro HELP menu
+        function openHelp() {
+            helpModal.classList.remove('hidden');
+        }
+
+        function closeHelp() {
+            helpModal.classList.add('hidden');
+        }
+
+        helpBtn.onclick = openHelp;
+        closeHelpBtn.onclick = closeHelp;
+        closeHelpBottomBtn.onclick = closeHelp;
+        helpModal.addEventListener('click', (e) => {
+            if (e.target === helpModal) closeHelp();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !helpModal.classList.contains('hidden')) closeHelp();
+        });
+
+        startBattleBtn.onclick = initGame;
+        revealBtn.onclick = revealAnswer;
+        correctBtn.onclick = markCorrect;
+        incorrectBtn.onclick = markIncorrect;
+        nextBtn.onclick = nextTurn;
+        restartBtn.onclick = () => location.reload();
+
+        // Admin Prompt Logic
+        adminPass.addEventListener('input', (e) => {
+            if (e.target.value === "Silentknight64") {
+                showPromptsBtn.classList.remove('hidden');
+            } else {
+                showPromptsBtn.classList.add('hidden');
+            }
+        });
+
+        showPromptsBtn.onclick = () => {
+            promptsModal.classList.remove('hidden');
+        };
+
+        closePromptsBtn.onclick = () => {
+            promptsModal.classList.add('hidden');
+        };
+
+        // Mode Toggles
+        modeFormationBtn.onclick = () => {
+            gameMode = 'formation';
+            modeFormationBtn.className = "flex-1 py-3 px-4 rounded border-2 border-blue-500 bg-blue-500/20 text-white font-bold tracking-wider transition-colors";
+            modePrepositionBtn.className = "flex-1 py-3 px-4 rounded border-2 border-white/20 bg-black/50 text-gray-400 font-bold tracking-wider transition-colors hover:border-white/40";
+            setupWordsLabel.innerText = "TOTAL WORDS";
+            setupPointsLabel.innerText = "POINTS / WORD";
+        };
+
+        modePrepositionBtn.onclick = () => {
+            gameMode = 'preposition';
+            modePrepositionBtn.className = "flex-1 py-3 px-4 rounded border-2 border-yellow-500 bg-yellow-500/20 text-white font-bold tracking-wider transition-colors";
+            modeFormationBtn.className = "flex-1 py-3 px-4 rounded border-2 border-white/20 bg-black/50 text-gray-400 font-bold tracking-wider transition-colors hover:border-white/40";
+            setupWordsLabel.innerText = "TOTAL PHRASES";
+            setupPointsLabel.innerText = "POINTS / PHRASE";
+        };
+
+        muteBtn.onclick = () => {
+            isMuted = !isMuted;
+            bgMusic.muted = isMuted;
+            muteBtn.innerText = isMuted ? '🔇' : '🔊';
+        };
+
+        // --- THREE.JS BACKGROUND EFFECTS ---
+        let scene, camera, renderer;
+        let particles;
+        let blueSphere, yellowSphere;
+        let clock = new THREE.Clock();
+        let particleSystem;
+
+        function initThree() {
+            // Scene Setup
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x050510, 0.0015);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 50;
+
+            renderer = new THREE.WebGLRenderer({ 
+                canvas: document.getElementById('bg-canvas'),
+                antialias: true,
+                alpha: true
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            // Create Starfield / Particles
+            const particleCount = 3000;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+
+            const colorBlue = new THREE.Color(0x0088ff);
+            const colorYellow = new THREE.Color(0xffcc00);
+
+            for (let i = 0; i < particleCount; i++) {
+                // Position
+                positions[i * 3] = (Math.random() - 0.5) * 400;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 400;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 400 - 50;
+
+                // Color (mix of blue and yellow)
+                const isBlue = Math.random() > 0.5;
+                const c = isBlue ? colorBlue : colorYellow;
+                colors[i * 3] = c.r;
+                colors[i * 3 + 1] = c.g;
+                colors[i * 3 + 2] = c.b;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Custom shader material for glowing particles
+            const material = new THREE.PointsMaterial({
+                size: 0.8,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+
+            // Create Team Geometric Spheres (Icosahedrons)
+            const sphereGeo = new THREE.IcosahedronGeometry(8, 1);
+            
+            const matBlue = new THREE.MeshBasicMaterial({ 
+                color: 0x0088ff, 
+                wireframe: true, 
+                transparent: true, 
+                opacity: 0.4 
+            });
+            blueSphere = new THREE.Mesh(sphereGeo, matBlue);
+            blueSphere.position.set(-55, 0, 0);
+            scene.add(blueSphere);
+
+            const matYellow = new THREE.MeshBasicMaterial({ 
+                color: 0xffcc00, 
+                wireframe: true, 
+                transparent: true, 
+                opacity: 0.4 
+            });
+            yellowSphere = new THREE.Mesh(sphereGeo, matYellow);
+            yellowSphere.position.set(55, 0, 0);
+            scene.add(yellowSphere);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            // Handle Resize
+            window.addEventListener('resize', onWindowResize, false);
+
+            animateThree();
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            
+            // Adjust sphere positions based on screen width
+            const aspect = window.innerWidth / window.innerHeight;
+            if (aspect < 1) {
+                blueSphere.position.set(-20, 30, -20);
+                yellowSphere.position.set(20, -30, -20);
+            } else {
+                blueSphere.position.set(-55, 0, 0);
+                yellowSphere.position.set(55, 0, 0);
+            }
+        }
+
+        // Effect triggers from Game Logic
+        let effectSpeedMultiplier = 1;
+        function triggerSuccessEffect() {
+            effectSpeedMultiplier = 15; // Speed up particles rapidly
+            setTimeout(() => { effectSpeedMultiplier = 1; }, 1000);
+        }
+
+        function triggerErrorEffect() {
+            // Optional screen shake effect via camera
+            const startX = camera.position.x;
+            let shakeCount = 0;
+            const shakeInterval = setInterval(() => {
+                camera.position.x = startX + (Math.random() - 0.5) * 2;
+                shakeCount++;
+                if (shakeCount > 10) {
+                    clearInterval(shakeInterval);
+                    camera.position.x = startX;
+                }
+            }, 50);
+        }
+
+        function animateThree() {
+            requestAnimationFrame(animateThree);
+
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            // Rotate Particles
+            particleSystem.rotation.y += 0.05 * delta * effectSpeedMultiplier;
+            particleSystem.rotation.x += 0.02 * delta * effectSpeedMultiplier;
+
+            // Animate Team Spheres based on Turn
+            blueSphere.rotation.x += 0.5 * delta;
+            blueSphere.rotation.y += 0.5 * delta;
+            yellowSphere.rotation.x += 0.5 * delta;
+            yellowSphere.rotation.y += 0.5 * delta;
+
+            if (currentTeam === 0) {
+                // Intro state: balanced
+                blueSphere.scale.setScalar(1 + Math.sin(time * 2) * 0.05);
+                blueSphere.material.opacity = 0.5;
+                yellowSphere.scale.setScalar(1 + Math.cos(time * 2) * 0.05);
+                yellowSphere.material.opacity = 0.5;
+            } else if (currentTeam === 1) {
+                // Blue active
+                blueSphere.scale.setScalar(1 + Math.sin(time * 3) * 0.1);
+                blueSphere.material.opacity = 0.8;
+                yellowSphere.scale.setScalar(1);
+                yellowSphere.material.opacity = 0.2;
+                blueSphere.rotation.y += 2 * delta; // Spin faster
+            } else {
+                // Yellow active
+                yellowSphere.scale.setScalar(1 + Math.sin(time * 3) * 0.1);
+                yellowSphere.material.opacity = 0.8;
+                blueSphere.scale.setScalar(1);
+                blueSphere.material.opacity = 0.2;
+                yellowSphere.rotation.y += 2 * delta; // Spin faster
+            }
+
+            // Move camera slightly based on mouse (optional parallax)
+            camera.position.x += (mouseX * 5 - camera.position.x) * 0.05;
+            camera.position.y += (-mouseY * 5 - camera.position.y) * 0.05;
+            camera.lookAt(scene.position);
+
+            renderer.render(scene, camera);
+        }
+
+        // Parallax Mouse tracking
+        let mouseX = 0;
+        let mouseY = 0;
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+            mouseY = (event.clientY / window.innerHeight) * 2 - 1;
+        });
+
+        // Start Everything after DOM Load
+        window.onload = () => {
+            initThree();
+            onWindowResize(); // Initial positioning calculation
+            startIntro();
+        };
+
+    </script>
+</body>
+</html>
